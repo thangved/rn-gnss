@@ -14,3 +14,22 @@ export type {
   NavigationMessageStatus,
   GnssCapabilities,
 } from './specs/GnssManager.nitro'
+
+export {
+  getSatellitePosition,
+  propagate,
+  eciToGeodetic,
+  greenwichMeanSiderealTime,
+  julianDate,
+  getTle,
+  fetchTleFromAllProviders,
+  getCachedTle,
+  clearTleCache,
+  getCelestrakGroup,
+  svidToIdentifier,
+  getConstellationName,
+  defaultProviders,
+  createProviderRegistry,
+} from './utils'
+
+export type { TleProvider, ProviderOptions } from './utils'
