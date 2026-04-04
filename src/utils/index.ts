@@ -5,6 +5,9 @@ export {
 } from './constellation'
 export {
   getTle,
+  getSatellitePositionById,
+  getSatellitePositionsFromSatellites,
+  enrichSatelliteStatusWithPositions,
   fetchTleFromAllProviders,
   getCachedTle,
   clearTleCache,

@@ -57,7 +57,7 @@ Add to your `Info.plist`:
 ## Usage
 
 ```typescript
-import { GnssManager, GnssLocation, GnssSatellite } from 'rn-gnss'
+import { GnssManager, enrichSatelliteStatusWithPositions } from 'rn-gnss'
 
 // Create GNSS manager instance
 const gnss = new GnssManager()
@@ -78,17 +78,124 @@ if (location) {
 
 // Get satellite status
 const satellites = gnss.getLatestSatelliteStatus()
+
+// Enrich with positions (auto fetch TLE + calculate)
+await enrichSatelliteStatusWithPositions(satellites)
+
+// Ready to use - each satellite has latitude, longitude, altitude
 satellites.forEach((sat) => {
-  console.log(`SV ${sat.svid}: CN0=${sat.cn0DbHz.toFixed(1)} dB-Hz`)
-  console.log(`  Constellation: ${sat.constellationType}`)
+  console.log(`SV ${sat.svid}:`)
+  console.log(`  CN0: ${sat.cn0DbHz.toFixed(1)} dB-Hz`)
   console.log(
-    `  Azimuth: ${sat.azimuthDegrees.toFixed(1)}°, Elevation: ${sat.elevationDegrees.toFixed(1)}°`
+    `  Position: ${sat.latitude?.toFixed(2)}°, ${sat.longitude?.toFixed(2)}°`
   )
 })
 
 // Stop GNSS when done
 gnss.stop()
 ```
+
+## Satellite Position Tracking
+
+Get the real-time geodetic position (latitude, longitude, altitude) of any GPS satellite using TLE (Two-Line Element) data.
+
+### Step 1: Fetch TLE Data
+
+Fetch satellite TLE from CelesTrak or N2YO:
+
+```typescript
+import { getTle, ConstellationType } from 'rn-gnss'
+
+// Get TLE for GPS satellite PRN 1
+const tle = await getTle(ConstellationType.GPS, 1)
+
+if (tle) {
+  console.log('Satellite:', tle.name)
+  console.log('Line 1:', tle.line1)
+  console.log('Line 2:', tle.line2)
+}
+```
+
+### Step 2: Calculate Position
+
+Use the TLE to calculate the satellite's current position:
+
+```typescript
+import { getSatellitePosition } from 'rn-gnss'
+
+// TLE for ISS (example)
+const tleLine1 =
+  '1 25544U 98067A   26093.10136821  .00012012  00000-0  22784-3 0  9993'
+const tleLine2 =
+  '2 25544  51.6327 311.6710 0006236 265.7481  94.2795 15.48735493560113'
+
+// Get current position
+const position = getSatellitePosition(tleLine1, tleLine2, Date.now())
+
+if (position) {
+  console.log('Latitude:', position.latitude.toFixed(4), '°')
+  console.log('Longitude:', position.longitude.toFixed(4), '°')
+  console.log('Altitude:', position.altitude.toFixed(0), 'm')
+}
+```
+
+### Full Example: Track GPS Satellites
+
+```typescript
+import {
+  getTle,
+  getSatellitePosition,
+  ConstellationType,
+  svidToIdentifier,
+} from 'rn-gnss'
+
+async function trackGpsSatellites() {
+  const constellationType = ConstellationType.GPS
+  const maxSatellites = 32
+
+  for (let svid = 1; svid <= maxSatellites; svid++) {
+    // Fetch TLE
+    const tle = await getTle(constellationType, svid)
+    if (!tle) continue
+
+    // Calculate position
+    const position = getSatellitePosition(tle.line1, tle.line2, Date.now())
+    if (!position) continue
+
+    // Display satellite info
+    console.log(`${svidToIdentifier(constellationType, svid)}:`)
+    console.log(
+      `  Position: ${position.latitude.toFixed(2)}°, ${position.longitude.toFixed(2)}°`
+    )
+    console.log(`  Altitude: ${position.altitude.toFixed(0)} km`)
+  }
+}
+
+trackGpsSatellites()
+```
+
+### Available Functions
+
+| Function                                              | Description                          |
+| ----------------------------------------------------- | ------------------------------------ |
+| `getTle(constellationType, svid)`                     | Fetch TLE from network               |
+| `getSatellitePosition(tleLine1, tleLine2, timestamp)` | Calculate geodetic position          |
+| `propagate(tleLine1, tleLine2, timestamp)`            | Get ECI coordinates                  |
+| `svidToIdentifier(constellationType, svid)`           | Format satellite ID (e.g., "PRN 01") |
+| `getConstellationName(constellationType)`             | Get constellation name (e.g., "GPS") |
+| `getCelestrakGroup(constellationType)`                | Get CelesTrak group name             |
+
+### Constellation Types
+
+| Type      | Value | Satellites |
+| --------- | ----- | ---------- |
+| `GPS`     | 1     | 32         |
+| `GLONASS` | 2     | 24         |
+| `QZSS`    | 3     | 10         |
+| `BEIDOU`  | 4     | 60         |
+| `GALILEO` | 5     | 36         |
+| `IRNSS`   | 6     | 7          |
+| `SBAS`    | 7     | ~20        |
 
 ## API
 

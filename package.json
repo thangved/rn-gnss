@@ -1,6 +1,6 @@
 {
   "name": "rn-gnss",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "rn-gnss",
   "main": "lib/index",
   "module": "lib/index",

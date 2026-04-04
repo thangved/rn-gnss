@@ -1,4 +1,5 @@
 import { getCelestrakGroup } from './constellation'
+import { getSatellitePosition } from './sgp4'
 
 const CELESTRAK_BASE = 'https://celestrak.org/NORAD/elements/gp.php'
 const N2YO_BASE = 'https://api.n2yo.com/rest/v1/satellite'
@@ -231,6 +232,91 @@ export async function getTle(
   if (cached) return cached
 
   return fetchTleFromAllProviders(group, svid)
+}
+
+export async function getSatellitePositionById(
+  constellationType: number,
+  svid: number,
+  timestamp: number = Date.now()
+): Promise<{ latitude: number; longitude: number; altitude: number } | null> {
+  const group = getCelestrakGroup(constellationType)
+
+  const cached = getCachedTle(group, svid)
+  let tle = cached
+  if (!tle) {
+    tle = await fetchTleFromAllProviders(group, svid)
+  }
+  if (!tle) return null
+
+  return getSatellitePosition(tle.line1, tle.line2, timestamp)
+}
+
+export async function getSatellitePositionsFromSatellites(
+  satellites: { svid: number; constellationType: number }[],
+  timestamp: number = Date.now()
+): Promise<
+  Map<number, { latitude: number; longitude: number; altitude: number } | null>
+> {
+  const results = new Map<
+    number,
+    { latitude: number; longitude: number; altitude: number } | null
+  >()
+
+  const grouped = new Map<number, number[]>()
+  for (const sat of satellites) {
+    const list = grouped.get(sat.constellationType) ?? []
+    list.push(sat.svid)
+    grouped.set(sat.constellationType, list)
+  }
+
+  for (const [constellationType, svids] of grouped) {
+    const group = getCelestrakGroup(constellationType)
+
+    for (const svid of svids) {
+      const key = svid
+
+      const cached = getCachedTle(group, svid)
+      let tle = cached
+      if (!tle) {
+        tle = await fetchTleFromAllProviders(group, svid)
+      }
+
+      if (tle) {
+        results.set(key, getSatellitePosition(tle.line1, tle.line2, timestamp))
+      } else {
+        results.set(key, null)
+      }
+    }
+  }
+
+  return results
+}
+
+interface GnssSatelliteWithPosition {
+  svid: number
+  constellationType: number
+  latitude?: number
+  longitude?: number
+  altitude?: number
+}
+
+export async function enrichSatelliteStatusWithPositions(
+  satellites: GnssSatelliteWithPosition[],
+  timestamp: number = Date.now()
+): Promise<void> {
+  const positions = await getSatellitePositionsFromSatellites(
+    satellites,
+    timestamp
+  )
+
+  for (const sat of satellites) {
+    const pos = positions.get(sat.svid)
+    if (pos) {
+      sat.latitude = pos.latitude
+      sat.longitude = pos.longitude
+      sat.altitude = pos.altitude
+    }
+  }
 }
 
 export function clearTleCache(): void {

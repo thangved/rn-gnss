@@ -119,6 +119,9 @@ export interface GnssSatellite {
   usedInFix: boolean
   hasAlmanacData: boolean
   hasEphemerisData: boolean
+  latitude?: number
+  longitude?: number
+  altitude?: number
 }
 
 export interface GnssLocation {

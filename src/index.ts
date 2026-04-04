@@ -17,6 +17,9 @@ export type {
 
 export {
   getSatellitePosition,
+  getSatellitePositionById,
+  getSatellitePositionsFromSatellites,
+  enrichSatelliteStatusWithPositions,
   propagate,
   eciToGeodetic,
   greenwichMeanSiderealTime,
